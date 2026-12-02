@@ -1751,7 +1751,7 @@ export default function ReportView({ extracted, scored, workflow, dealId, saving
             {[
               { label: 'Occupancy',    value: fmt(effectiveOccupancy, '', '%', 1) },
               { label: 'NQS Rating',   value: centre?.nqs_rating ?? '—' },
-              { label: 'Lease',        value: lease?.options ? `${lease.term_years}yr + ${lease.options}` : lease?.remaining_term_years ? `${lease.remaining_term_years}yr remaining` : '—' },
+              { label: 'Lease',        value: lease?.remaining_term_years ? `${lease.remaining_term_years}yr remaining${typeof lease.options === 'string' && lease.options ? ` + ${lease.options} options` : ''}` : typeof lease?.options === 'string' && lease.options ? `${lease.term_years ?? '?'}yr + ${lease.options}` : '—' },
               { label: 'Rent pa',      value: fmtM(lease?.base_rent_pa_fy25 ?? ratios?.rent_pa_fy25) },
               { label: 'Asking Price', value: fmtM(effectiveAskPrice) },
             ].map(({ label, value }) => (
