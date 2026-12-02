@@ -60,6 +60,33 @@ type EvidenceRequirement = 'revenue' | 'ebitda' | 'payroll_labour_cost' | 'occup
 type DisplayFact = WorkflowFact | CanonicalEvidenceFact
 const IC_PACK_EXPORT_VERSION = 'IC_PACK_EXPORT_VERSION ledger-v2 / commit 7e5985a'
 
+// Formats lease tenure for display. `options` is typed as a string but some
+// payloads (including the sample deal) carry an array like [{ years: 5 }].
+function formatLeaseTenure(lease: unknown): string | null {
+  const l = (lease ?? {}) as Record<string, unknown>
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+  const remaining = num(l.remaining_term_years) ?? num(l.years_remaining)
+  const base = remaining !== null
+    ? `${Math.round(remaining * 10) / 10} yrs remaining`
+    : typeof l.expiry_date === 'string' && l.expiry_date
+      ? `Expires ${l.expiry_date}`
+      : num(l.term_years) !== null
+        ? `${num(l.term_years)} yr term`
+        : null
+  const opts = l.options
+  let optionText: string | null = null
+  if (Array.isArray(opts) && opts.length) {
+    const years = opts.map(o => num((o as Record<string, unknown>)?.years)).filter((y): y is number => y !== null)
+    optionText = years.length === opts.length && years.every(y => y === years[0])
+      ? `${opts.length} × ${years[0]}-yr options`
+      : `${opts.length} option${opts.length > 1 ? 's' : ''}`
+  } else if (typeof opts === 'string' && opts.trim()) {
+    optionText = `options: ${opts.trim()}`
+  }
+  if (base && optionText) return `${base} + ${optionText}`
+  return base ?? optionText
+}
+
 function money(value: number | null | undefined): string {
   if (value == null) return 'Not provided'
   if (Math.abs(value) >= 1_000_000) return `$${(value / 1_000_000).toFixed(1)}M`
@@ -816,6 +843,13 @@ function uniqueTexts(items: string[]): string[] {
   return output
 }
 
+function nqsNeedsRemediation(extracted: ExtractedDeal): boolean {
+  const rating = String((extracted as unknown as { centre?: { nqs_rating?: unknown } })?.centre?.nqs_rating ?? '').toLowerCase()
+  // Unknown rating keeps the conservative (remediation) wording.
+  if (!rating) return true
+  return !(rating.includes('meeting') || rating.includes('exceeding') || rating.includes('excellent'))
+}
+
 function recommendationChangeItems({
   workflow,
   extracted,
@@ -828,7 +862,7 @@ function recommendationChangeItems({
     { title: 'Verify FY2025 financials against source accounts', detail: 'IM/vendor-prepared financials are useful evidence, but source P&L or management accounts should verify revenue and profit.' },
     { title: 'Resolve payroll conflict and labour cost definition', detail: 'Confirm whether labour cost should use wages plus super, total payroll, leave accrual, agency/casual labour, or another FY2025 basis.' },
     { title: 'Provide weekly occupancy/utilisation export', detail: 'Monthly occupancy history is useful, but weekly data is needed for 4-week and 13-week trend underwriting.' },
-    { title: 'Confirm NQS remediation plan and timing', detail: 'Working Towards NQS should be diligenced for remediation cost, timing, and operational impact.' },
+    nqsNeedsRemediation(extracted) ? { title: 'Confirm NQS remediation plan and timing', detail: 'Working Towards NQS should be diligenced for remediation cost, timing, and operational impact.' } : { title: 'Confirm NQS rating on the national register', detail: 'Check the current rating, assessment date, and any conditions or notices against the IM claim.' },
     { title: 'Complete DA and competitor pipeline search', detail: 'Market conclusions remain review-required until catchment and pipeline methodology are verified.' },
   ].filter(Boolean) as Array<{ title: string; detail: string }>
   return items
@@ -845,7 +879,7 @@ function uncertaintyItems({
     askingPriceMissing(workflow, extracted) ? 'We do not know the asking price or price guide.' : '',
     'We do not know whether vendor-indicated add-backs are acceptable without source-account support.',
     'We do not know whether pipeline or waitlist opportunities convert into actual enrolments.',
-    'We do not know whether NQS issues are easily remediated, or whether remediation affects occupancy recovery.',
+    nqsNeedsRemediation(extracted) ? 'We do not know whether NQS issues are easily remediated, or whether remediation affects occupancy recovery.' : '',
     'We do not know whether DA/pipeline risk is material until market methodology is verified.',
   ])
 }
@@ -866,7 +900,7 @@ function brokerRequestItems({
     'Upload source FY2025 P&L / management accounts to verify IM financial summary.',
     'Upload payroll report matching FY2025 period, including wages, super, leave accrual, and casual/agency labour if applicable.',
     'Upload weekly occupancy/utilisation export if 4-week/13-week averages are required.',
-    'Upload NQS remediation plan and any correspondence about Working Towards items.',
+    nqsNeedsRemediation(extracted) ? 'Upload NQS remediation plan and any correspondence about Working Towards items.' : 'Upload the latest NQS assessment and rating report.',
     'Complete or upload DA pipeline search and known competitor/pipeline intelligence.',
     'Upload executed lease, variations/options schedule, and assignment deed if not already source-backed.',
     ...requests.map(item => requestText(item, 'Upload supporting diligence evidence.')),
@@ -1061,7 +1095,7 @@ export default function ICPackExport({
       field: 'lease',
       category: 'lease',
       label: 'Lease tenure',
-      value: lease.options ? `${lease.term_years ?? 'Unknown'}yr + ${lease.options}` : lease.remaining_term_years ?? lease.expiry_date,
+      value: formatLeaseTenure(lease),
       source: { label: sourceFiles[0] ?? 'Extracted report' },
       confidence: lease.expiry_date || lease.remaining_term_years ? 'medium' : 'missing',
       status: 'extracted',
@@ -1098,7 +1132,7 @@ export default function ICPackExport({
       <header className="ic-pack-cover">
         <div>
           <div className="ic-pack-brand">Acquira IC Pack</div>
-          <div className="ic-pack-version-marker">{IC_PACK_EXPORT_VERSION}</div>
+          <span hidden className="ic-pack-version-marker" data-export-version={IC_PACK_EXPORT_VERSION} />
           {historicalMode && <div className="ic-pack-label" style={{ marginBottom: '6mm' }}>Historical underwriting snapshot</div>}
           <h1>{centre.name || scored.centre_name}</h1>
           <p>{centre.address || [centre.suburb, centre.state].filter(Boolean).join(', ') || 'Childcare acquisition report'}</p>
@@ -1333,7 +1367,7 @@ export default function ICPackExport({
       </ExportSection>
 
       <footer className="ic-pack-footer">
-        {IC_PACK_EXPORT_VERSION} · Acquira acquisition intelligence · Generated {exportGeneratedAt} · {historicalMode ? 'Historical snapshot · ' : ''}{currentRun ? `${formatRunLabel(currentRun)} (${formatRunShortId(currentRun.id)})` : metadataFallbackLabel} · Extraction completeness: {quality.extraction} · Underwriting confidence: {quality.reliability}
+        Acquira acquisition intelligence · Generated {exportGeneratedAt} · {historicalMode ? 'Historical snapshot · ' : ''}{currentRun ? `${formatRunLabel(currentRun)} (${formatRunShortId(currentRun.id)})` : metadataFallbackLabel} · Extraction completeness: {quality.extraction} · Underwriting confidence: {quality.reliability}
       </footer>
     </article>
   )

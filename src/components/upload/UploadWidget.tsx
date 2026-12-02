@@ -484,7 +484,7 @@ export default function UploadWidget({ onResult }: UploadWidgetProps) {
               marginTop: 20, display: 'flex', gap: 10, justifyContent: 'center',
               flexWrap: 'wrap', fontSize: 11,
             }}>
-              {['17-dimension score', 'ABS demand data', 'Real EDR · not GapMaps', 'ACECQA supply check'].map(tag => (
+              {['17-dimension score', 'ABS demand data', 'ABS-based EDR screen', 'ACECQA supply check'].map(tag => (
                 <span key={tag} style={{
                   padding: '2px 10px', borderRadius: 20,
                   background: 'rgba(0,180,160,0.07)',
