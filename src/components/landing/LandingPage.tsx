@@ -416,7 +416,7 @@ export default function LandingPage({ onGoToApp, onViewSample, onSignIn, onMapSi
             fontSize: 17, lineHeight: 1.7, color: 'rgba(255,255,255,0.6)',
             maxWidth: 480, marginBottom: 40,
           }}>
-            Upload any Information Memorandum. Get a scored acquisition report with real demand intelligence — Effective Demand Ratio from ABS data, not GapMaps — competitive mapping, DA pipeline risk, and deal-breaker flags. In under 60 seconds.
+            Upload any Information Memorandum. Get a scored acquisition report with a public-data demand screen — Effective Demand Ratio from ABS Census and DoE utilisation data — competitive mapping, DA pipeline risk, and deal-breaker flags. In minutes.
           </p>
 
           <div className="land-fade d3" style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 48 }}>
@@ -426,9 +426,9 @@ export default function LandingPage({ onGoToApp, onViewSample, onSignIn, onMapSi
 
           <div className="land-fade d4" style={{ display: 'flex', gap: 40 }}>
             {[
-              { num: '10x', label: 'faster due diligence' },
+              { num: 'IM → report', label: 'first-pass analysis' },
               { num: '17', label: 'scoring dimensions' },
-              { num: 'Real EDR', label: 'ABS demand · not estimates' },
+              { num: 'EDR', label: 'ABS-based capacity screen' },
             ].map((s) => (
               <div key={s.label}>
                 <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 32, fontWeight: 900, color: '#fff', lineHeight: 1 }}>
@@ -459,7 +459,7 @@ export default function LandingPage({ onGoToApp, onViewSample, onSignIn, onMapSi
                 ))}
               </div>
               <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', fontFamily: "'DM Mono', monospace" }}>
-                Acquira · Kidz R Kidz Cranbourne North
+                Acquira · Sample centre, Cranbourne North
               </div>
               <div style={{ marginLeft: 'auto', fontSize: 10, fontWeight: 700, color: '#00b4a0', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
                 ● Live Report
@@ -564,7 +564,7 @@ export default function LandingPage({ onGoToApp, onViewSample, onSignIn, onMapSi
             <div style={{ padding: '9px 14px', borderTop: '1px solid rgba(255,255,255,0.06)', borderBottom: '1px solid rgba(255,255,255,0.06)', background: 'rgba(0,180,160,0.04)' }}>
               <div style={{ fontSize: 10, fontWeight: 700, color: '#00b4a0', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 4 }}>Analyst Summary</div>
               <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', lineHeight: 1.6, margin: 0 }}>
-                Kidz R Kidz presents as an <span style={{ color: '#00b4a0', fontWeight: 600 }}>attractive acquisition</span> at 71% occupancy with $289K EBITDA and a 22.4% margin. Labour at 55.3% is well-controlled. POA asking price limits valuation certainty.
+                This sample centre presents as an <span style={{ color: '#00b4a0', fontWeight: 600 }}>attractive acquisition</span> at 71% occupancy with $289K EBITDA and a 22.4% margin. Labour at 55.3% is well-controlled. POA asking price limits valuation certainty.
               </p>
             </div>
 
@@ -628,7 +628,7 @@ export default function LandingPage({ onGoToApp, onViewSample, onSignIn, onMapSi
               ))}
             </div>
             <p className="land-fade d4" style={{ fontSize: 17, lineHeight: 1.75, color: 'var(--text-muted)' }}>
-              Generic AI can summarise what's in the document. It can't answer what isn't. Acquira combines IM extraction with live regulatory data, demographic catchments, and 2,131 mapped VIC centres to turn every IM into a structured acquisition analysis — in 60 seconds.
+              Generic AI can summarise what's in the document. It can't answer what isn't. Acquira combines IM extraction with live regulatory data, demographic catchments, and 2,131 mapped VIC centres to turn every IM into a structured acquisition analysis — in minutes.
             </p>
           </div>
 
@@ -693,14 +693,14 @@ export default function LandingPage({ onGoToApp, onViewSample, onSignIn, onMapSi
                 Purpose-built intelligence for childcare acquisitions.
               </h3>
               <p style={{ fontSize: 14, color: 'rgba(255,255,255,0.5)', lineHeight: 1.7, maxWidth: 520 }}>
-                AI + real demand data. State-aware scoring across 17 dimensions — including a true Effective Demand Ratio (EDR) computed from ABS Census data and DoE utilisation rates, not GapMaps guesses. Live ACECQA competitor supply, deal-breaker flags, and DA pipeline risk. Structured acquisition analysis in 60 seconds.
+                AI + public market data. State-aware scoring across 17 dimensions — including an Effective Demand Ratio (EDR) capacity screen computed from ABS Census data and DoE utilisation rates. Live ACECQA competitor supply, deal-breaker flags, and DA pipeline risk. Structured acquisition analysis in minutes.
               </p>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 200 }}>
               {[
-                { stat: '60s', label: 'from IM to full report' },
+                { stat: 'Minutes', label: 'from IM to full report' },
                 { stat: '17', label: 'scoring dimensions' },
-                { stat: 'Real EDR', label: 'ABS demand · not GapMaps' },
+                { stat: 'EDR', label: 'ABS-based capacity screen' },
               ].map(s => (
                 <div key={s.label} style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}>
                   <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 28, fontWeight: 900, color: 'var(--teal)', lineHeight: 1, minWidth: 60 }}>{s.stat}</div>
@@ -724,7 +724,7 @@ export default function LandingPage({ onGoToApp, onViewSample, onSignIn, onMapSi
             {[
               { num: '01', icon: '📄', title: 'Upload Your IM', text: 'Drop in a PDF or Word IM from any broker. Supports multi-file uploads for batch analysis.' },
               { num: '02', icon: '🧠', title: 'AI Parses & Scores', text: 'Extracts financials, occupancy, lease terms, staff metrics — then scores across 17 dimensions with state-aware context.' },
-              { num: '03', icon: '🗺️', title: 'Demand + Supply Map', text: 'Real EDR computed from ABS 2021 Census + DoE utilisation data — not raw GapMaps CPP. Existing centres, approved DAs, and DA pipeline all plotted. See supply risk before it hits.' },
+              { num: '03', icon: '🗺️', title: 'Demand + Supply Map', text: 'EDR capacity screen computed from ABS 2021 Census + DoE utilisation data. Existing centres, approved DAs, and DA pipeline all plotted. See supply risk before it hits.' },
               { num: '04', icon: '⚠️', title: 'Red Flags Surfaced', text: 'Automatically flags occupancy inflation, labour cost pressure, lease risk, regulatory issues, and pipeline threats.' },
               { num: '05', icon: '📑', title: 'Export Report', text: 'Download a board-ready PDF report with scoring summary, competitive analysis, and upside opportunity assessment.' },
             ].map((step, i, arr) => (
@@ -769,7 +769,7 @@ export default function LandingPage({ onGoToApp, onViewSample, onSignIn, onMapSi
               { icon: '💰', bg: '#fef3c7', title: 'Revenue & Pricing Power', text: 'ARPU vs local peers, fee growth history, CCS dependency, arrears rate.', badge: 'High' },
               { icon: '👩‍🏫', bg: '#fee2e2', title: 'Staffing & Labour Resilience', text: 'Educator cost as % revenue, turnover rate, agency usage, tenure. 2025\'s biggest risk.', badge: 'High' },
               { icon: '🏢', bg: '#e0f2fe', title: 'Lease Economics', text: 'Rent as % revenue, review mechanism, make-good obligations. Fixed costs that can\'t be cut.', badge: 'High' },
-              { icon: '🤝', bg: '#fef3c7', title: 'Valuation & Deal Structure', text: 'Price per place ($60k–$120k), EBITDA multiple (4.5x–6.5x), ROIC, downside protection.', badge: 'High' },
+              { icon: '🤝', bg: '#fef3c7', title: 'Valuation & Deal Structure', text: 'Maintainable EBITDA multiple (3–5×, leasehold vs freehold), price per place, ROIC, downside protection.', badge: 'High' },
               { icon: '🗺️', bg: '#fff7ed', title: 'Market & Competitive Position', text: 'Supply vs demand gap, DA pipeline markers (approved & lodged), birth rates, catchment demographics. See future supply risk before it hits.', badge: 'High' },
               { icon: '⚙️', bg: '#f0fdf4', title: 'Management & Systems', text: 'Manager tenure, rostering/billing maturity, reporting quality, owner-dependency risk.', badge: 'Medium' },
               { icon: '📋', bg: '#faf5ff', title: 'Regulatory & Quality', text: 'NQS rating, time since last assessment, exceeding areas, active notices or conditions.', badge: 'Medium' },
@@ -838,7 +838,7 @@ export default function LandingPage({ onGoToApp, onViewSample, onSignIn, onMapSi
             Know what <em style={{ color: 'var(--teal)', fontStyle: 'italic' }}>good</em><br />actually looks like.
           </h2>
           <p className="land-fade d2" style={{ fontSize: 16, color: 'rgba(255,255,255,0.4)', maxWidth: 560, marginBottom: 48 }}>
-            Every metric is compared against verified benchmarks. No guesswork — just clear signals on where a centre stands.
+            Every metric is screened against indicative industry benchmarks. Treat them as a starting point for diligence, not a verdict.
           </p>
           <table className="bench-table land-fade" style={{ width: '100%', borderCollapse: 'collapse', borderRadius: 12, overflow: 'hidden', background: 'rgba(255,255,255,0.03)' }}>
             <thead style={{ background: 'rgba(0,180,160,0.1)' }}>
@@ -858,8 +858,8 @@ export default function LandingPage({ onGoToApp, onViewSample, onSignIn, onMapSi
                 ['EBITDA Margin', '15–25% (quality dependent)', 'Only works with aggressive add-backs'],
                 ['Rent as % Revenue', '≤ 12–15% of revenue', 'Fixed 4–5% increases with fee caps'],
                 ['Lease Remaining', '≥ 10 years (incl. options)', '< 7 years remaining'],
-                ['EBITDA Multiple', '4.5x–6.5x', 'Paying premium without quality/upside'],
-                ['Price Per Place', '$60k–$120k per licensed place', 'No downside protection in contract'],
+                ['EBITDA Multiple', '3–5× maintainable EBITDA (leasehold vs freehold)', 'Paying premium without quality/upside'],
+                ['Price Per Place', 'Within local comparable sales', 'No downside protection in contract'],
                 ['Cash Yield Post-Debt', '> 10–12% ROIC', 'Vendor forecasts without evidence'],
                 ['NQS Rating', 'Meeting or Exceeding', 'Working Towards (esp. QA2 or QA7)'],
               ].map(([metric, good, bad]) => (

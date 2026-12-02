@@ -2713,7 +2713,7 @@ export default function ReportView({ extracted, scored, workflow, dealId, saving
           <div>
             <strong style={{ color: 'rgba(255,255,255,0.6)', display: 'block', marginBottom: 4 }}>Why scores don’t reach 100</strong>
             Valuation scores are structurally capped by market pricing (3–6× EBITDA is normal, not a red flag).
-            Demand scores in inner-metro areas reflect real LDC utilisation data — not GapMaps theoretical ratios.
+            Demand scores in inner-metro areas reflect public LDC utilisation data (a capacity screen, not target-level evidence).
             Owner-operator dependency, a near-universal feature of small childcare IMs, reduces management scores.
           </div>
           <div>
@@ -2721,7 +2721,7 @@ export default function ReportView({ extracted, scored, workflow, dealId, saving
             The Effective Demand Ratio (EDR) is computed from ABS 2021 Census (0–4 population),
             adjusted for LDC utilisation rates from the Dept of Education (2024 quarter data),
             and divided by ACECQA licensed places in the catchment.
-            EDR replaces vendor-supplied GapMaps figures, which systematically overstate real demand.
+            EDR is used instead of vendor-supplied kids-per-place figures, which use a different, unadjusted method.
           </div>
         </div>
       </div>}
