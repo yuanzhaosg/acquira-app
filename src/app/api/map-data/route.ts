@@ -42,16 +42,45 @@ const POSTCODE_AREA_KM2: Record<string, number> = {"3000": 2.48, "3002": 1.86, "
 
 
 // ── Geocode address ────────────────────────────────────────────────────────────
-async function geocodeAddress(address: string): Promise<{ lat: number; lng: number } | null> {
+async function geocodeWithGoogle(address: string): Promise<{ lat: number; lng: number } | null> {
   if (!GOOGLE_API_KEY) return null
-  const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(address + ', Australia')}&key=${GOOGLE_API_KEY}`
-  const res  = await fetch(url)
-  const data = await res.json()
-  if (data.status === 'OK' && data.results?.[0]) {
-    const loc = data.results[0].geometry.location
-    return { lat: loc.lat, lng: loc.lng }
+  try {
+    const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(address + ', Australia')}&key=${GOOGLE_API_KEY}`
+    const res  = await fetch(url)
+    const data = await res.json()
+    if (data.status === 'OK' && data.results?.[0]) {
+      const loc = data.results[0].geometry.location
+      return { lat: loc.lat, lng: loc.lng }
+    }
+    console.warn('map-data google geocode non-OK:', { status: data.status, error_message: data.error_message })
+  } catch (err) {
+    console.warn('map-data google geocode error:', String(err))
   }
   return null
+}
+
+// Fallback geocoder (OpenStreetMap Nominatim, no key). Low volume only.
+async function geocodeWithNominatim(address: string): Promise<{ lat: number; lng: number } | null> {
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=au&q=${encodeURIComponent(address)}`
+    const res = await fetch(url, { headers: { 'User-Agent': 'Acquira/1.0 (acquira-app.vercel.app)', 'Accept-Language': 'en-AU' } })
+    if (!res.ok) {
+      console.warn('map-data nominatim non-OK:', res.status)
+      return null
+    }
+    const data = await res.json() as Array<{ lat: string; lon: string }>
+    if (data?.[0]) {
+      const lat = Number(data[0].lat), lng = Number(data[0].lon)
+      if (Number.isFinite(lat) && Number.isFinite(lng)) return { lat, lng }
+    }
+  } catch (err) {
+    console.warn('map-data nominatim error:', String(err))
+  }
+  return null
+}
+
+async function geocodeAddress(address: string): Promise<{ lat: number; lng: number } | null> {
+  return (await geocodeWithGoogle(address)) ?? (await geocodeWithNominatim(address))
 }
 
 // ── Supply analysis ────────────────────────────────────────────────────────────
@@ -212,17 +241,14 @@ export async function POST(req: NextRequest) {
     if (!address && lat_override === undefined) {
       return NextResponse.json({ error: 'Address or coordinates required' }, { status: 400 })
     }
-    if (!GOOGLE_API_KEY && (lat_override === undefined || lng_override === undefined)) {
-      console.warn('map-data unavailable: GOOGLE_MAPS_API_KEY or NEXT_PUBLIC_GOOGLE_MAPS_API_KEY is not configured')
-      return NextResponse.json(
-        { error: 'Map geocoding is not configured', code: 'missing_server_map_token' },
-        { status: 503 },
-      )
-    }
 
     // ── 1. Geocode (skip if lat/lng passed directly from interactive map drag) ──
     let coords: { lat: number; lng: number } | null = null
-    const fullAddress = `${address}, ${suburb} ${state} ${postcode}`
+    const tail = [suburb, state, postcode].filter(Boolean).join(' ')
+    const addrLower = String(address ?? '').toLowerCase()
+    const alreadyHasLocality = (postcode && addrLower.includes(String(postcode).toLowerCase()))
+      || (suburb && addrLower.includes(String(suburb).toLowerCase()))
+    const fullAddress = tail && !alreadyHasLocality ? `${address}, ${tail}` : String(address ?? '')
 
     if (lat_override !== undefined && lng_override !== undefined) {
       coords = { lat: lat_override, lng: lng_override }
