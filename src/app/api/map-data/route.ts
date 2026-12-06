@@ -60,18 +60,22 @@ async function geocodeWithGoogle(address: string): Promise<{ lat: number; lng: n
 }
 
 // Fallback geocoder (OpenStreetMap Nominatim, no key). Low volume only.
-async function geocodeWithNominatim(address: string): Promise<{ lat: number; lng: number } | null> {
+const NOMINATIM_HEADERS = { 'User-Agent': 'Acquira/1.0 (acquira-app.vercel.app)', 'Accept-Language': 'en-AU' }
+
+async function geocodeWithNominatim(address: string): Promise<{ lat: number; lng: number; postcode?: string } | null> {
   try {
-    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=au&q=${encodeURIComponent(address)}`
-    const res = await fetch(url, { headers: { 'User-Agent': 'Acquira/1.0 (acquira-app.vercel.app)', 'Accept-Language': 'en-AU' } })
+    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&addressdetails=1&countrycodes=au&q=${encodeURIComponent(address)}`
+    const res = await fetch(url, { headers: NOMINATIM_HEADERS })
     if (!res.ok) {
       console.warn('map-data nominatim non-OK:', res.status)
       return null
     }
-    const data = await res.json() as Array<{ lat: string; lon: string }>
+    const data = await res.json() as Array<{ lat: string; lon: string; address?: { postcode?: string } }>
     if (data?.[0]) {
       const lat = Number(data[0].lat), lng = Number(data[0].lon)
-      if (Number.isFinite(lat) && Number.isFinite(lng)) return { lat, lng }
+      if (Number.isFinite(lat) && Number.isFinite(lng)) {
+        return { lat, lng, postcode: normalisePostcode(data[0].address?.postcode) ?? undefined }
+      }
     }
   } catch (err) {
     console.warn('map-data nominatim error:', String(err))
@@ -79,8 +83,59 @@ async function geocodeWithNominatim(address: string): Promise<{ lat: number; lng
   return null
 }
 
-async function geocodeAddress(address: string): Promise<{ lat: number; lng: number } | null> {
+async function geocodeAddress(address: string): Promise<{ lat: number; lng: number; postcode?: string } | null> {
   return (await geocodeWithGoogle(address)) ?? (await geocodeWithNominatim(address))
+}
+
+// ── Postcode resolution ────────────────────────────────────────────────────────
+// The kids 0–4 estimate is keyed on postcode, so the postcode must be resolved
+// from evidence. Order: caller-supplied → typed in the address → forward
+// geocoder → Google reverse → Nominatim reverse. Never default to a number.
+function normalisePostcode(raw: unknown): string | null {
+  const m = String(raw ?? '').match(/\b(\d{4})\b/)
+  return m ? m[1] : null
+}
+
+// Postcode typed at the end of the address ("..., Brighton VIC 3186").
+// Anchored to the end so a 4-digit street number is never mistaken for one.
+function postcodeFromText(text: string): string | null {
+  const m = String(text ?? '').trim().match(/(?:^|[\s,])(\d{4})\s*(?:,?\s*australia)?\.?$/i)
+  return m ? m[1] : null
+}
+
+async function reverseGeocodeGoogle(lat: number, lng: number): Promise<string | null> {
+  if (!GOOGLE_API_KEY) return null
+  try {
+    const res  = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${GOOGLE_API_KEY}`)
+    const data = await res.json()
+    if (data.status !== 'OK') {
+      console.warn('map-data google reverse geocode non-OK:', { status: data.status })
+      return null
+    }
+    for (const result of data.results ?? []) {
+      for (const comp of result.address_components ?? []) {
+        if (comp.types?.includes('postal_code')) return normalisePostcode(comp.long_name)
+      }
+    }
+  } catch (err) {
+    console.warn('map-data google reverse geocode error:', String(err))
+  }
+  return null
+}
+
+async function reverseGeocodeNominatim(lat: number, lng: number): Promise<string | null> {
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&addressdetails=1&lat=${lat}&lon=${lng}`, { headers: NOMINATIM_HEADERS })
+    if (!res.ok) {
+      console.warn('map-data nominatim reverse non-OK:', res.status)
+      return null
+    }
+    const data = await res.json() as { address?: { postcode?: string } }
+    return normalisePostcode(data?.address?.postcode)
+  } catch (err) {
+    console.warn('map-data nominatim reverse error:', String(err))
+  }
+  return null
 }
 
 // ── Supply analysis ────────────────────────────────────────────────────────────
@@ -121,7 +176,7 @@ function demandZone(kidsPerPlace: number): 'undersupplied' | 'balanced' | 'overs
 // Fallback 1: adjacent postcode average (±1, ±2) for postcodes missing from ABS
 // Fallback 2: VIC metro/regional estimate based on postcode range
 interface DemandLookup {
-  kids: number
+  kids: number | null
   source: string
   radiusKm: number
   detail: {
@@ -231,7 +286,8 @@ function lookupKids0to4(postcode: string): DemandLookup {
     if (p >= 8000) return { kids: 400,                     source: 'ABS estimate (VIC PO Box)',            radiusKm: 3, detail: null }
   }
 
-  return { kids: 600, source: 'ABS estimate (VIC default)', radiusKm: 3, detail: null }
+  // No fabricated default: outside VIC coverage or unresolved postcode → no estimate.
+  return { kids: null, source: 'No ABS 0–4 data for this postcode (VIC coverage only)', radiusKm: 3, detail: null }
 }
 
 export async function POST(req: NextRequest) {
@@ -243,7 +299,7 @@ export async function POST(req: NextRequest) {
     }
 
     // ── 1. Geocode (skip if lat/lng passed directly from interactive map drag) ──
-    let coords: { lat: number; lng: number } | null = null
+    let coords: { lat: number; lng: number; postcode?: string } | null = null
     const tail = [suburb, state, postcode].filter(Boolean).join(' ')
     const addrLower = String(address ?? '').toLowerCase()
     const alreadyHasLocality = (postcode && addrLower.includes(String(postcode).toLowerCase()))
@@ -265,8 +321,22 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid coordinates returned for address', code: 'invalid_coordinates' }, { status: 400 })
     }
 
+    // ── 1b. Resolve postcode (drives both supply radius and demand catchment) ──
+    // Resolve postcode from evidence (see resolution order above lookupKids0to4).
+    let resolvedPostcode = normalisePostcode(postcode)
+      ?? postcodeFromText(String(address ?? ''))
+      ?? coords.postcode
+      ?? null
+    if (!resolvedPostcode) resolvedPostcode = await reverseGeocodeGoogle(coords.lat, coords.lng)
+    if (!resolvedPostcode) resolvedPostcode = await reverseGeocodeNominatim(coords.lat, coords.lng)
+
+    if (!resolvedPostcode) {
+      console.warn('map-data postcode unresolved:', { address: fullAddress, coords })
+      return NextResponse.json({ error: 'Could not determine the postcode for this location. Add the postcode to the address or use the postcode tab.', code: 'postcode_unresolved' }, { status: 422 })
+    }
+
     // ── 2. Determine dynamic radius from postcode area ────────────────────────
-    const postcodeAreaForRadius = POSTCODE_AREA_KM2[postcode || '']
+    const postcodeAreaForRadius = POSTCODE_AREA_KM2[resolvedPostcode]
     const dynamicRadiusKm = getRadiusKm(postcodeAreaForRadius)
     const dynamicRadiusM  = dynamicRadiusKm * 1000
 
@@ -302,29 +372,10 @@ export async function POST(req: NextRequest) {
     const supply = analyseSupply(filtered, licensed_places || 0)
 
     // ── 5. ABS demand lookup ───────────────────────────────────────────────────
-    // If postcode not supplied (e.g. Supply Map preview by suburb name),
-    // reverse-geocode from the coordinates to get the actual postcode
-    let resolvedPostcode = postcode || ''
-    if (!resolvedPostcode && GOOGLE_API_KEY) {
-      try {
-        const rgUrl = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${coords.lat},${coords.lng}&key=${GOOGLE_API_KEY}`
-        const rgRes  = await fetch(rgUrl)
-        const rgData = await rgRes.json()
-        if (rgData.status === 'OK') {
-          for (const result of rgData.results) {
-            for (const comp of result.address_components) {
-              if (comp.types.includes('postal_code')) {
-                resolvedPostcode = comp.long_name
-                break
-              }
-            }
-            if (resolvedPostcode) break
-          }
-        }
-      } catch { /* non-fatal — fall through to estimate */ }
-    }
-
     const { kids: estimatedKids0to4, source: demandSource, detail: demandDetail, radiusKm: finalRadiusKm } = lookupKids0to4(resolvedPostcode)
+    if (estimatedKids0to4 === null) {
+      return NextResponse.json({ error: `No ABS 0–4 population data for postcode ${resolvedPostcode}. The supply map currently covers Victoria only.`, code: 'no_demand_data', postcode: resolvedPostcode }, { status: 422 })
+    }
     // Use demand lookup's radius (based on resolved postcode) if available, else dynamic from input postcode
     const catchmentRadiusKm = finalRadiusKm ?? dynamicRadiusKm
 
@@ -357,6 +408,7 @@ export async function POST(req: NextRequest) {
         total_licensed_places: supply.totalPlaces,
         kids_per_place:        kidsPerPlace,
         zone,
+        resolved_postcode:     resolvedPostcode,
         data_source:           demandSource,
         census_year:           2021,
         demand_detail:         demandDetail,
