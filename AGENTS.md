@@ -4,15 +4,14 @@ Before changing code, read:
 
 1. PRODUCT_BOUNDARIES.md
 2. AI_WORKFLOW.md
-3. docs/handoffs/current-state.md
-4. The active task file under docs/tasks/
+3. The PR description (task spec and handoff; see AI_WORKFLOW.md)
 
 Do not rely on stale chat history over repo docs.
 
 ## Working Rules
 
 - Keep each change narrow.
-- Do not change product logic outside the active task.
+- Do not change product logic outside the PR's stated task.
 - Do not refactor unrelated files.
 - Do not silently change scoring, valuation, recommendation, export, Memo mode, evidence basket, or re-underwrite behaviour.
 - Treat backend payload semantics as source-of-truth contracts.

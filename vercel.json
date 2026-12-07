@@ -1,0 +1,6 @@
+{
+  "crons": [
+    { "path": "/api/cron/ccs-sync", "schedule": "17 21 * * 1" },
+    { "path": "/api/cron/maintenance", "schedule": "43 17 * * *" }
+  ]
+}

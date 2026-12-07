@@ -1,0 +1,17 @@
+# Paths where a change can move a valuation, a score, a price or a bill.
+# A PR touching any of these is held for Yuan's approval; everything else auto-merges
+# once checks and the Vercel preview pass. One extended regex per line.
+^src/lib/valuation
+^src/app/api/rescore/
+^src/app/api/deals/[^/]+/reunderwrite/
+^src/app/api/billing/
+^src/lib/billing/
+^src/lib/stripe/
+^src/app/pricing/
+^src/components/report/Valuation
+^src/components/report/IC(PackExport|MemoView|Summary)
+^src/lib/prompts/scoring
+^supabase/migrations/.*(subscription|billing)
+# The gate itself: changes to automation stay with Yuan.
+^\.github/
+^vercel\.json$
