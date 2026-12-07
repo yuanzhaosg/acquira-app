@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Typecheck
+        run: npx tsc --noEmit -p .
+      - name: Lint changed files
+        run: |
+          files=$(git diff --name-only --diff-filter=ACMR origin/${{ github.base_ref }}...HEAD -- 'src/**/*.ts' 'src/**/*.tsx')
+          if [ -n "$files" ]; then npx eslint $files; else echo "No TypeScript changes"; fi
+      - name: Regression tests
+        run: npm test
+
+  merge-gate:
+    needs: checks
+    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      statuses: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PR: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+      - name: Check for money paths
+        id: money
+        run: |
+          # Patterns come from the base branch so a PR cannot loosen its own gate.
+          # Fail safe: if the list is missing or unreadable, hold the PR.
+          gh pr diff "$PR" --repo "$REPO" --name-only > changed.txt
+          if [ ! -s .github/money-paths.txt ]; then
+            echo "(no .github/money-paths.txt on base branch)" > hits.txt
+            echo "hit=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          grep -vE '^\s*(#|$)' .github/money-paths.txt > patterns.txt
+          if grep -Ef patterns.txt changed.txt > hits.txt; then
+            echo "hit=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "hit=false" >> "$GITHUB_OUTPUT"
+          fi
+          cat hits.txt || true
+      - name: Hold for Yuan (money paths touched)
+        if: steps.money.outputs.hit == 'true'
+        run: |
+          gh label create needs-yuan --repo "$REPO" --color B60205 --description "Touches valuation, scoring, pricing or billing" 2>/dev/null || true
+          gh pr edit "$PR" --repo "$REPO" --add-label needs-yuan
+          {
+            echo "Held for approval: this PR touches money paths."
+            echo
+            sed 's/^/- `/; s/$/`/' hits.txt
+            echo
+            echo "Approve by merging, or close it."
+          } > comment.md
+          gh pr comment "$PR" --repo "$REPO" --body-file comment.md
+      - name: Wait for Vercel preview
+        if: steps.money.outputs.hit == 'false'
+        run: |
+          for i in $(seq 1 60); do
+            state=$(gh api "repos/$REPO/commits/$SHA/status" --jq '[.statuses[] | select(.context | test("Vercel"; "i")) | .state] | first // "pending"')
+            echo "Vercel: $state"
+            [ "$state" = "success" ] && exit 0
+            [ "$state" = "failure" ] || [ "$state" = "error" ] && exit 1
+            sleep 20
+          done
+          echo "Vercel preview did not finish in 20 minutes"; exit 1
+      - name: Merge
+        if: steps.money.outputs.hit == 'false'
+        run: gh pr merge "$PR" --repo "$REPO" --squash --delete-branch
