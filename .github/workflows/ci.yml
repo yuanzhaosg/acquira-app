@@ -49,7 +49,14 @@ jobs:
       - name: Check for money paths
         id: money
         run: |
+          # Patterns come from the base branch so a PR cannot loosen its own gate.
+          # Fail safe: if the list is missing or unreadable, hold the PR.
           gh pr diff "$PR" --repo "$REPO" --name-only > changed.txt
+          if [ ! -s .github/money-paths.txt ]; then
+            echo "(no .github/money-paths.txt on base branch)" > hits.txt
+            echo "hit=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           grep -vE '^\s*(#|$)' .github/money-paths.txt > patterns.txt
           if grep -Ef patterns.txt changed.txt > hits.txt; then
             echo "hit=true" >> "$GITHUB_OUTPUT"
